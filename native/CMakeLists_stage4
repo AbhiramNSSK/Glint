@@ -1,0 +1,61 @@
+﻿cmake_minimum_required(VERSION 3.18)
+project(docsuite_native LANGUAGES C CXX)
+
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_C_VISIBILITY_PRESET hidden)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+
+
+add_library(docsuite_native SHARED
+  docsuite_native.cpp
+  docsuite_stage3.cpp
+  docsuite_stage4.cpp
+)
+
+
+target_include_directories(docsuite_native PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+
+target_compile_options(docsuite_native PRIVATE
+  -O3
+  -Wall
+  -Wextra
+  -Wno-unused-parameter
+  -fno-rtti
+  -fno-exceptions
+)
+
+
+# Optional third-party pre-built libraries (PDFium, pugixml, MbedTLS)
+if(DEFINED DOCSUITE_PDFIUM_LIB AND EXISTS "${DOCSUITE_PDFIUM_LIB}")
+  target_compile_definitions(docsuite_native PRIVATE DOCSUITE_HAS_PDFIUM=1)
+  target_link_libraries(docsuite_native PRIVATE "${DOCSUITE_PDFIUM_LIB}")
+endif()
+
+
+if(DEFINED DOCSUITE_PUGIXML_LIB AND EXISTS "${DOCSUITE_PUGIXML_LIB}")
+  target_compile_definitions(docsuite_native PRIVATE DOCSUITE_HAS_PUGIXML=1)
+  target_link_libraries(docsuite_native PRIVATE "${DOCSUITE_PUGIXML_LIB}")
+endif()
+
+
+if(DEFINED DOCSUITE_MBEDTLS_LIB AND EXISTS "${DOCSUITE_MBEDTLS_LIB}")
+  target_compile_definitions(docsuite_native PRIVATE DOCSUITE_HAS_MBEDTLS=1)
+  target_link_libraries(docsuite_native PRIVATE "${DOCSUITE_MBEDTLS_LIB}")
+endif()
+
+
+if(ANDROID)
+  find_library(log-lib log)
+  target_link_libraries(docsuite_native PRIVATE ${log-lib} m)
+elseif(APPLE)
+  target_link_libraries(docsuite_native PRIVATE m)
+else()
+  target_link_libraries(docsuite_native PRIVATE m pthread)
+endif()

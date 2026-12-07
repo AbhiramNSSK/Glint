@@ -1,0 +1,90 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(docsuite_native LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Third-party pre-compiled arm64-v8a libraries root (override via -DDOCSUITE_THIRD_PARTY_DIR=...)
+if(NOT DEFINED DOCSUITE_THIRD_PARTY_DIR)
+  set(DOCSUITE_THIRD_PARTY_DIR "$ENV{HOME}/.dev_vol/third_party")
+endif()
+
+add_library(docsuite_native SHARED
+  docsuite_native.cpp
+  docsuite_stage3.cpp
+)
+
+target_include_directories(docsuite_native PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+# Stage 2: Stripped OpenCV 4.11.0 (core, imgproc, imgcodecs only — ZERO OCR / ML)
+set(OPENCV_DIR "${DOCSUITE_THIRD_PARTY_DIR}/opencv_android_arm64")
+if(EXISTS "${OPENCV_DIR}/sdk/native/jni/include")
+  target_compile_definitions(docsuite_native PRIVATE DOCSUITE_HAS_OPENCV=1)
+  target_include_directories(docsuite_native PRIVATE "${OPENCV_DIR}/sdk/native/jni/include")
+  foreach(_cv_lib opencv_imgcodecs opencv_imgproc opencv_core)
+    if(EXISTS "${OPENCV_DIR}/sdk/native/staticlibs/arm64-v8a/lib${_cv_lib}.a")
+      target_link_libraries(docsuite_native PRIVATE "${OPENCV_DIR}/sdk/native/staticlibs/arm64-v8a/lib${_cv_lib}.a")
+    elseif(EXISTS "${OPENCV_DIR}/sdk/native/libs/arm64-v8a/lib${_cv_lib}.so")
+      target_link_libraries(docsuite_native PRIVATE "${OPENCV_DIR}/sdk/native/libs/arm64-v8a/lib${_cv_lib}.so")
+    endif()
+  endforeach()
+endif()
+
+# Stage 2: Pre-compiled ZXing-cpp for QR / Barcode decoding
+set(ZXING_DIR "${DOCSUITE_THIRD_PARTY_DIR}/zxing_android_arm64")
+if(EXISTS "${ZXING_DIR}/include")
+  target_compile_definitions(docsuite_native PRIVATE DOCSUITE_HAS_ZXING=1)
+  target_include_directories(docsuite_native PRIVATE "${ZXING_DIR}/include")
+  if(EXISTS "${ZXING_DIR}/lib/libZXing.a")
+    target_link_libraries(docsuite_native PRIVATE "${ZXING_DIR}/lib/libZXing.a")
+  endif()
+endif()
+
+# Stage 3: Pre-built PDFium (arm64-v8a)
+set(PDFIUM_DIR "${DOCSUITE_THIRD_PARTY_DIR}/pdfium_android_arm64")
+if(EXISTS "${PDFIUM_DIR}/include")
+  target_compile_definitions(docsuite_native PRIVATE DOCSUITE_HAS_PDFIUM=1)
+  target_include_directories(docsuite_native PRIVATE "${PDFIUM_DIR}/include")
+  if(EXISTS "${PDFIUM_DIR}/lib/libpdfium.so")
+    target_link_libraries(docsuite_native PRIVATE "${PDFIUM_DIR}/lib/libpdfium.so")
+  endif()
+endif()
+
+# Stage 3: Pre-compiled pugixml for mmap OOXML / EPUB streaming
+set(PUGIXML_DIR "${DOCSUITE_THIRD_PARTY_DIR}/pugixml_android_arm64")
+if(EXISTS "${PUGIXML_DIR}/include")
+  target_compile_definitions(docsuite_native PRIVATE DOCSUITE_HAS_PUGIXML=1)
+  target_include_directories(docsuite_native PRIVATE "${PUGIXML_DIR}/include")
+  if(EXISTS "${PUGIXML_DIR}/lib/libpugixml.a")
+    target_link_libraries(docsuite_native PRIVATE "${PUGIXML_DIR}/lib/libpugixml.a")
+  endif()
+endif()
+
+# Stage 3: Pre-compiled MbedTLS for X.509 / PKCS#12 /ByteRange SHA-256 / RSA-4096 / ECDSA
+set(MBEDTLS_DIR "${DOCSUITE_THIRD_PARTY_DIR}/mbedtls_android_arm64")
+if(EXISTS "${MBEDTLS_DIR}/include")
+  target_compile_definitions(docsuite_native PRIVATE DOCSUITE_HAS_MBEDTLS=1)
+  target_include_directories(docsuite_native PRIVATE "${MBEDTLS_DIR}/include")
+  foreach(_tls_lib mbedtls mbedx509 mbedcrypto)
+    if(EXISTS "${MBEDTLS_DIR}/lib/lib${_tls_lib}.a")
+      target_link_libraries(docsuite_native PRIVATE "${MBEDTLS_DIR}/lib/lib${_tls_lib}.a")
+    endif()
+  endforeach()
+endif()
+
+# Strip symbols and enable GC sections to stay under <28 MB total binary ceiling
+target_compile_options(docsuite_native PRIVATE
+  -O3
+  -fvisibility=hidden
+  -ffunction-sections
+  -fdata-sections
+)
+
+if(ANDROID)
+  target_link_options(docsuite_native PRIVATE -Wl,--gc-sections -Wl,--strip-all)
+  find_library(log-lib log)
+  target_link_libraries(docsuite_native PRIVATE ${log-lib} z)
+endif()
