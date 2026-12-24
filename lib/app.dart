@@ -12,6 +12,8 @@ import 'core/theme/mesh_gradient_backdrop.dart';
 import 'core/theme/shader_library.dart';
 import 'core/tiering/hardware_tier.dart';
 import 'core/tiering/hardware_tier_engine.dart';
+import 'features/cloud_sync/firebase_desktop_sync_service.dart';
+import 'features/suites/glint_desktop_parity_view.dart';
 import 'features/workspace/data/workspace_database.dart';
 import 'features/workspace/data/workspace_repository.dart';
 
@@ -24,12 +26,14 @@ class DocSuiteScope {
     required this.keyManager,
     this.database,
     this.repository,
-  });
+    FirebaseDesktopSyncService? syncService,
+  }) : syncService = syncService ?? FirebaseDesktopSyncService();
 
   final HardwareTierEngine tierEngine;
   final TiltVectorController tiltController;
   final HapticController haptics;
   final VaultKeyManager keyManager;
+  final FirebaseDesktopSyncService syncService;
   WorkspaceDatabase? database;
   WorkspaceRepository? repository;
 }
@@ -49,7 +53,8 @@ class DocSuiteApp extends StatefulWidget {
 }
 
 class _DocSuiteAppState extends State<DocSuiteApp> {
-  bool _isDark = true;
+  // Default to signature Glint Frosted Parchment Light theme (matches Desktop & hemvar.pages.dev)
+  bool _isDark = false;
   bool _vaultLockEnabled = false;
   late final GoRouter _router;
 
@@ -58,7 +63,17 @@ class _DocSuiteAppState extends State<DocSuiteApp> {
     super.initState();
     ShaderLibrary.instance.warmUp();
     widget.scope.tiltController.start();
+    widget.scope.syncService.restore();
     _router = widget.routerOverride ?? _buildRouter();
+  }
+
+  void _openSyncSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => GlintSyncSheet(syncService: widget.scope.syncService),
+    );
   }
 
   GoRouter _buildRouter() {
@@ -79,6 +94,7 @@ class _DocSuiteAppState extends State<DocSuiteApp> {
               vaultLockEnabled: _vaultLockEnabled,
               onToggleVault: () =>
                   setState(() => _vaultLockEnabled = !_vaultLockEnabled),
+              onOpenSync: () => _openSyncSheet(context),
             );
           },
           branches: <StatefulShellBranch>[
@@ -87,36 +103,17 @@ class _DocSuiteAppState extends State<DocSuiteApp> {
                 GoRoute(
                   path: '/workspace',
                   builder: (BuildContext context, GoRouterState state) {
-                    return _Stage1WorkspacePlaceholder(scope: widget.scope);
-                  },
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: <RouteBase>[
-                GoRoute(
-                  path: '/scanner',
-                  builder: (BuildContext context, GoRouterState state) {
-                    return _StagePlaceholderView(
-                      scope: widget.scope,
-                      title: 'Smart Scanner & QR',
-                      subtitle: 'Stage 2 OpenCV + GLSL pipeline initializing...',
-                      icon: Icons.document_scanner_rounded,
-                    );
-                  },
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: <RouteBase>[
-                GoRoute(
-                  path: '/viewer',
-                  builder: (BuildContext context, GoRouterState state) {
-                    return _StagePlaceholderView(
-                      scope: widget.scope,
-                      title: 'PDF & Office Viewer',
-                      subtitle: 'Stage 3 256px LRU tile pyramid ready to bind...',
-                      icon: Icons.picture_as_pdf_rounded,
+                    return VelocityBlurLayer(
+                      tierProfile: widget.scope.tierEngine.profile,
+                      child: GlintHomeDashboard(
+                        profile: widget.scope.tierEngine.profile,
+                        tiltController: widget.scope.tiltController,
+                        syncService: widget.scope.syncService,
+                        onOpenSuites: () => context.go('/tools'),
+                        onOpenScanner: () => context.go('/scanner'),
+                        onOpenViewer: () => context.go('/viewer'),
+                        onOpenSyncSheet: () => _openSyncSheet(context),
+                      ),
                     );
                   },
                 ),
@@ -127,11 +124,44 @@ class _DocSuiteAppState extends State<DocSuiteApp> {
                 GoRoute(
                   path: '/tools',
                   builder: (BuildContext context, GoRouterState state) {
-                    return _StagePlaceholderView(
+                    return GlintSuitesScreen(
+                      profile: widget.scope.tierEngine.profile,
+                      tiltController: widget.scope.tiltController,
+                      syncService: widget.scope.syncService,
+                    );
+                  },
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: <RouteBase>[
+                GoRoute(
+                  path: '/scanner',
+                  builder: (BuildContext context, GoRouterState state) {
+                    return _FeatureQuickView(
                       scope: widget.scope,
-                      title: 'Convert, Sign & Redact',
-                      subtitle: 'Stage 4 C++17 stream & PKCS#12 engine...',
-                      icon: Icons.auto_fix_high_rounded,
+                      title: 'Smart Pocket Scanner',
+                      subtitle:
+                          'Deskew curved spines, apply Clean Page / Sharp Print / Night Reader filters, combine ID front & back, and sync straight to Glint Desktop.',
+                      icon: Icons.document_scanner_rounded,
+                      accent: const Color(0xFFD97706),
+                    );
+                  },
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: <RouteBase>[
+                GoRoute(
+                  path: '/viewer',
+                  builder: (BuildContext context, GoRouterState state) {
+                    return _FeatureQuickView(
+                      scope: widget.scope,
+                      title: 'PDF & Office Viewer',
+                      subtitle:
+                          'Smooth 256px tile-pyramid reader for heavy PDFs, Word, Excel, PowerPoint, and EPUB with Night Reader mode, markups, and Read Aloud TTS.',
+                      icon: Icons.picture_as_pdf_rounded,
+                      accent: const Color(0xFF2563EB),
                     );
                   },
                 ),
@@ -149,7 +179,7 @@ class _DocSuiteAppState extends State<DocSuiteApp> {
       listenable: widget.scope.tierEngine,
       builder: (BuildContext context, _) {
         return MaterialApp.router(
-          title: 'DocSuite Zero-OCR',
+          title: 'Glint — Open-Source PDF Studio',
           debugShowCheckedModeBanner: false,
           theme: DocSuiteTokens.buildThemeData(false),
           darkTheme: DocSuiteTokens.buildThemeData(true),
@@ -175,6 +205,7 @@ class _AppShellScaffold extends StatelessWidget {
     required this.onToggleTheme,
     required this.vaultLockEnabled,
     required this.onToggleVault,
+    required this.onOpenSync,
   });
 
   final DocSuiteScope scope;
@@ -183,6 +214,7 @@ class _AppShellScaffold extends StatelessWidget {
   final VoidCallback onToggleTheme;
   final bool vaultLockEnabled;
   final VoidCallback onToggleVault;
+  final VoidCallback onOpenSync;
 
   @override
   Widget build(BuildContext context) {
@@ -198,47 +230,104 @@ class _AppShellScaffold extends StatelessWidget {
           SafeArea(
             child: Column(
               children: <Widget>[
+                // Unified Glint Top Bar (exact match to Glint Desktop)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                   child: GlassSurface(
                     tierProfile: profile,
                     tiltController: scope.tiltController,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
+                      horizontal: 14,
+                      vertical: 9,
                     ),
                     borderRadius: const BorderRadius.all(Radius.circular(20)),
                     child: Row(
                       children: <Widget>[
-                        Icon(Icons.layers_rounded, color: tokens.accentPrimary),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset(
+                            'assets/glint_logo.png',
+                            width: 34,
+                            height: 34,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              Text(
-                                'DocSuite Engine',
-                                style: Theme.of(context).textTheme.titleMedium,
+                              Row(
+                                children: <Widget>[
+                                  Text(
+                                    'Glint',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontSize: 16),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: tokens.amberSoft,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      'PRO OSS',
+                                      style: TextStyle(
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: isDark
+                                            ? const Color(0xFFFCD34D)
+                                            : const Color(0xFF78350F),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                               Text(
-                                'Tier: ${profile.tier.name} · ${profile.targetRefreshHz}Hz · ${(profile.glassBlurScale * 100).round()}% Kawase',
-                                style: Theme.of(context).textTheme.bodySmall,
+                                'PDF Studio · Synced',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(fontSize: 11),
                               ),
                             ],
                           ),
                         ),
+                        ListenableBuilder(
+                          listenable: scope.syncService,
+                          builder: (_, __) => IconButton(
+                            tooltip: 'Google Sign-In & Cloud Sync',
+                            onPressed: onOpenSync,
+                            icon: Icon(
+                              scope.syncService.connected
+                                  ? Icons.cloud_done_rounded
+                                  : Icons.cloud_outlined,
+                              color: scope.syncService.connected
+                                  ? tokens.accentEmerald
+                                  : tokens.textPrimary,
+                            ),
+                          ),
+                        ),
                         IconButton(
-                          tooltip: 'Toggle Privacy Vault',
+                          tooltip: 'Toggle Biometric Privacy Lock',
                           onPressed: onToggleVault,
                           icon: Icon(
                             vaultLockEnabled
                                 ? Icons.shield_rounded
                                 : Icons.shield_outlined,
-                            color: tokens.textPrimary,
+                            color: vaultLockEnabled
+                                ? tokens.accentPrimary
+                                : tokens.textPrimary,
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Switch Frosted Quartz / Obsidian Prism',
+                          tooltip: 'Switch Frosted Parchment / Obsidian Dark',
                           onPressed: onToggleTheme,
                           icon: Icon(
                             isDark
@@ -252,6 +341,7 @@ class _AppShellScaffold extends StatelessWidget {
                   ),
                 ),
                 Expanded(child: navigationShell),
+                // Floating Frosted Bottom Pill Navigation
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                   child: GlassSurface(
@@ -262,31 +352,31 @@ class _AppShellScaffold extends StatelessWidget {
                       horizontal: 8,
                       vertical: 6,
                     ),
-                    borderRadius: const BorderRadius.all(Radius.circular(26)),
+                    borderRadius: const BorderRadius.all(Radius.circular(28)),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: <Widget>[
                         _NavPill(
-                          label: 'Vault',
-                          icon: Icons.folder_copy_rounded,
+                          label: 'Home',
+                          icon: Icons.home_rounded,
                           selected: navigationShell.currentIndex == 0,
                           onTap: () => navigationShell.goBranch(0),
                         ),
                         _NavPill(
-                          label: 'Scan',
-                          icon: Icons.document_scanner_rounded,
+                          label: 'Suites',
+                          icon: Icons.grid_view_rounded,
                           selected: navigationShell.currentIndex == 1,
                           onTap: () => navigationShell.goBranch(1),
                         ),
                         _NavPill(
-                          label: 'Reader',
-                          icon: Icons.picture_as_pdf_rounded,
+                          label: 'Scan',
+                          icon: Icons.document_scanner_rounded,
                           selected: navigationShell.currentIndex == 2,
                           onTap: () => navigationShell.goBranch(2),
                         ),
                         _NavPill(
-                          label: 'Tools',
-                          icon: Icons.auto_fix_high_rounded,
+                          label: 'Viewer',
+                          icon: Icons.picture_as_pdf_rounded,
                           selected: navigationShell.currentIndex == 3,
                           onTap: () => navigationShell.goBranch(3),
                         ),
@@ -319,28 +409,38 @@ class _NavPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final DocSuiteTokens tokens = DocSuiteTokens.of(context);
-    final Color fg = selected ? tokens.accentPrimary : tokens.textSecondary;
     return InkWell(
-      borderRadius: const BorderRadius.all(Radius.circular(18)),
+      borderRadius: const BorderRadius.all(Radius.circular(22)),
       onTap: () {
         HapticController.instance.cropHandleSnap();
         onTap();
       },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        child: Column(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? tokens.textPrimary : Colors.transparent,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, color: fg, size: 22),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                color: fg,
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
+            Icon(
+              icon,
+              color: selected ? tokens.canvasBase : tokens.textSecondary,
+              size: 19,
             ),
+            if (selected) ...<Widget>[
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  color: tokens.canvasBase,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -348,79 +448,51 @@ class _NavPill extends StatelessWidget {
   }
 }
 
-class _Stage1WorkspacePlaceholder extends StatelessWidget {
-  const _Stage1WorkspacePlaceholder({required this.scope});
-
-  final DocSuiteScope scope;
-
-  @override
-  Widget build(BuildContext context) {
-    final TierProfile profile = scope.tierEngine.profile;
-    return VelocityBlurLayer(
-      tierProfile: profile,
-      child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        children: <Widget>[
-          GlassSurface(
-            tierProfile: profile,
-            tiltController: scope.tiltController,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Hardware Benchmark Profile',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'GPU: ${profile.gpuRenderer}\n'
-                  'RAM: ${(profile.physicalRamBytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB '
-                  '(Tile Cache Cap: ${(profile.maxTileCacheBytes / (1024 * 1024)).round()} MB)\n'
-                  'Probe Time: ${(profile.benchmarkDurationMicros / 1000.0).toStringAsFixed(2)} ms\n'
-                  'C++ Workers: ${profile.cppWorkerThreads} · Motion Taps: ${profile.motionBlurTaps}',
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StagePlaceholderView extends StatelessWidget {
-  const _StagePlaceholderView({
+class _FeatureQuickView extends StatelessWidget {
+  const _FeatureQuickView({
     required this.scope,
     required this.title,
     required this.subtitle,
     required this.icon,
+    required this.accent,
   });
 
   final DocSuiteScope scope;
   final String title;
   final String subtitle;
   final IconData icon;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
     final DocSuiteTokens tokens = DocSuiteTokens.of(context);
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(22),
         child: GlassSurface(
           tierProfile: scope.tierEngine.profile,
           tiltController: scope.tiltController,
+          padding: const EdgeInsets.all(26),
+          borderRadius: const BorderRadius.all(Radius.circular(22)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(icon, size: 42, color: tokens.accentPrimary),
-              const SizedBox(height: 12),
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 6),
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(icon, size: 32, color: accent),
+              ),
+              const SizedBox(height: 16),
+              Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 18)),
+              const SizedBox(height: 8),
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
+                style: TextStyle(fontSize: 13, height: 1.5, color: tokens.textSecondary),
               ),
             ],
           ),
