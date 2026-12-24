@@ -44,6 +44,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/textures/noise_64x64.png
+    - assets/glint_logo.png
+    - assets/hemvar_logo.png
   shaders:
     - shaders/mesh_gradient.frag
     - shaders/dual_kawase_down.frag

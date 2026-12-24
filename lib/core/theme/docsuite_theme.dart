@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Dual-theme palette tokens matching Spec Section 2.1:
-/// - Light Theme ("Frosted Quartz")
-/// - Dark Theme ("Obsidian Prism")
+/// Unified Glint design tokens matching Glint Desktop & hemvar.pages.dev:
+/// - Light Theme ("Frosted Parchment" — #FAF8F3, #111625, #2563EB, #D97706)
+/// - Dark Theme  ("Obsidian Dark"    — #0B0E14, #F3F0E8, #3B82F6, #F59E0B)
 @immutable
 class DocSuiteTokens extends ThemeExtension<DocSuiteTokens> {
   const DocSuiteTokens({
@@ -15,6 +15,10 @@ class DocSuiteTokens extends ThemeExtension<DocSuiteTokens> {
     required this.hairlineBorder,
     required this.accentPrimary,
     required this.accentSecondary,
+    required this.accentTeal,
+    required this.accentEmerald,
+    required this.accentDanger,
+    required this.amberSoft,
     required this.specularColors,
   });
 
@@ -27,45 +31,57 @@ class DocSuiteTokens extends ThemeExtension<DocSuiteTokens> {
   final Color hairlineBorder;
   final Color accentPrimary;
   final Color accentSecondary;
+  final Color accentTeal;
+  final Color accentEmerald;
+  final Color accentDanger;
+  final Color amberSoft;
   final List<Color> specularColors;
 
-  /// "Frosted Quartz" light theme tokens.
+  /// "Frosted Parchment" light theme (exact Glint Desktop match).
   static const DocSuiteTokens frostedQuartz = DocSuiteTokens(
     isDark: false,
-    canvasBase: Color(0xFFF4F7FB),
-    glassTint: Color.fromRGBO(255, 255, 255, 0.68),
-    glassTintDense: Color.fromRGBO(255, 255, 255, 0.84),
-    textPrimary: Color(0xFF0F172A),
+    canvasBase: Color(0xFFFAF8F3),
+    glassTint: Color.fromRGBO(255, 255, 255, 0.86),
+    glassTintDense: Color.fromRGBO(255, 255, 255, 0.94),
+    textPrimary: Color(0xFF111625),
     textSecondary: Color(0xFF475569),
-    hairlineBorder: Color.fromRGBO(15, 23, 42, 0.10),
-    accentPrimary: Color(0xFF0284C7),
-    accentSecondary: Color(0xFF7C3AED),
+    hairlineBorder: Color.fromRGBO(17, 22, 37, 0.10),
+    accentPrimary: Color(0xFF2563EB),
+    accentSecondary: Color(0xFFD97706),
+    accentTeal: Color(0xFF0D9488),
+    accentEmerald: Color(0xFF059669),
+    accentDanger: Color(0xFFDC2626),
+    amberSoft: Color(0xFFFEF3C7),
     specularColors: <Color>[
-      Color.fromRGBO(255, 255, 255, 0.92),
-      Color.fromRGBO(165, 243, 252, 0.65),
-      Color.fromRGBO(221, 214, 254, 0.55),
-      Color.fromRGBO(254, 215, 170, 0.45),
-      Color.fromRGBO(255, 255, 255, 0.92),
+      Color.fromRGBO(255, 255, 255, 0.94),
+      Color.fromRGBO(254, 243, 199, 0.72),
+      Color.fromRGBO(219, 234, 254, 0.62),
+      Color.fromRGBO(204, 251, 241, 0.48),
+      Color.fromRGBO(255, 255, 255, 0.94),
     ],
   );
 
-  /// "Obsidian Prism" dark theme tokens.
+  /// "Obsidian Dark" theme (exact Glint Desktop match).
   static const DocSuiteTokens obsidianPrism = DocSuiteTokens(
     isDark: true,
-    canvasBase: Color(0xFF090A0F),
-    glassTint: Color.fromRGBO(22, 25, 38, 0.65),
-    glassTintDense: Color.fromRGBO(22, 25, 38, 0.84),
-    textPrimary: Color(0xFFF8FAFC),
+    canvasBase: Color(0xFF0B0E14),
+    glassTint: Color.fromRGBO(19, 24, 36, 0.84),
+    glassTintDense: Color.fromRGBO(21, 27, 40, 0.94),
+    textPrimary: Color(0xFFF3F0E8),
     textSecondary: Color(0xFF94A3B8),
-    hairlineBorder: Color.fromRGBO(248, 250, 252, 0.14),
-    accentPrimary: Color(0xFF38BDF8),
-    accentSecondary: Color(0xFFE879F9),
+    hairlineBorder: Color.fromRGBO(248, 250, 252, 0.10),
+    accentPrimary: Color(0xFF3B82F6),
+    accentSecondary: Color(0xFFF59E0B),
+    accentTeal: Color(0xFF14B8A6),
+    accentEmerald: Color(0xFF10B981),
+    accentDanger: Color(0xFFEF4444),
+    amberSoft: Color.fromRGBO(217, 119, 6, 0.18),
     specularColors: <Color>[
-      Color.fromRGBO(129, 140, 248, 0.85),
-      Color.fromRGBO(232, 121, 249, 0.78),
-      Color.fromRGBO(45, 212, 191, 0.82),
-      Color.fromRGBO(255, 255, 255, 0.35),
-      Color.fromRGBO(129, 140, 248, 0.85),
+      Color.fromRGBO(245, 158, 11, 0.55),
+      Color.fromRGBO(59, 130, 246, 0.65),
+      Color.fromRGBO(20, 184, 166, 0.55),
+      Color.fromRGBO(255, 255, 255, 0.28),
+      Color.fromRGBO(245, 158, 11, 0.55),
     ],
   );
 
@@ -82,18 +98,24 @@ class DocSuiteTokens extends ThemeExtension<DocSuiteTokens> {
       scaffoldBackgroundColor: tokens.canvasBase,
       colorScheme: ColorScheme.fromSeed(
         seedColor: tokens.accentPrimary,
+        secondary: tokens.accentSecondary,
         brightness: brightness,
         surface: tokens.canvasBase,
       ),
       textTheme: TextTheme(
         headlineMedium: TextStyle(
           color: tokens.textPrimary,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.6,
+        ),
+        headlineSmall: TextStyle(
+          color: tokens.textPrimary,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
         ),
         titleMedium: TextStyle(
           color: tokens.textPrimary,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
         bodyMedium: TextStyle(color: tokens.textPrimary),
         bodySmall: TextStyle(color: tokens.textSecondary),
@@ -113,6 +135,10 @@ class DocSuiteTokens extends ThemeExtension<DocSuiteTokens> {
     Color? hairlineBorder,
     Color? accentPrimary,
     Color? accentSecondary,
+    Color? accentTeal,
+    Color? accentEmerald,
+    Color? accentDanger,
+    Color? amberSoft,
     List<Color>? specularColors,
   }) {
     return DocSuiteTokens(
@@ -125,6 +151,10 @@ class DocSuiteTokens extends ThemeExtension<DocSuiteTokens> {
       hairlineBorder: hairlineBorder ?? this.hairlineBorder,
       accentPrimary: accentPrimary ?? this.accentPrimary,
       accentSecondary: accentSecondary ?? this.accentSecondary,
+      accentTeal: accentTeal ?? this.accentTeal,
+      accentEmerald: accentEmerald ?? this.accentEmerald,
+      accentDanger: accentDanger ?? this.accentDanger,
+      amberSoft: amberSoft ?? this.amberSoft,
       specularColors: specularColors ?? this.specularColors,
     );
   }
@@ -142,6 +172,10 @@ class DocSuiteTokens extends ThemeExtension<DocSuiteTokens> {
       hairlineBorder: Color.lerp(hairlineBorder, other.hairlineBorder, t)!,
       accentPrimary: Color.lerp(accentPrimary, other.accentPrimary, t)!,
       accentSecondary: Color.lerp(accentSecondary, other.accentSecondary, t)!,
+      accentTeal: Color.lerp(accentTeal, other.accentTeal, t)!,
+      accentEmerald: Color.lerp(accentEmerald, other.accentEmerald, t)!,
+      accentDanger: Color.lerp(accentDanger, other.accentDanger, t)!,
+      amberSoft: Color.lerp(amberSoft, other.amberSoft, t)!,
       specularColors: t < 0.5 ? specularColors : other.specularColors,
     );
   }
